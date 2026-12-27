@@ -576,7 +576,7 @@ Object.assign(exMeta,HF.fichas);
 function getPlanForDateWO(dateStr,dow){
   const override=DB.get('plan_override_'+dateStr);
   if(override){
-    const wp=[...Object.values(weekPlan),...Object.values(HF.planCombinado)].find(p=>p.name===override);
+    const wp=[...Object.values(weekPlan),...Object.values(HF.planBiseries),...Object.values(HF.planCombinado)].find(p=>p.name===override);
     if(wp)return wp;
   }
   return HF.planBase(dateStr,dow,weekPlan);
@@ -740,7 +740,7 @@ function renderEx(){
   const pareja=planEx.bi?planExList.findIndex((e,k)=>k!==currentEx&&e.bi===planEx.bi):-1;
   const cinta=document.getElementById('hf-bi');
   cinta.style.display=pareja>=0?'block':'none';
-  if(pareja>=0)cinta.textContent='BISERIE '+planEx.bi+planEx.biPos+' · '+(planEx.biPos===1?'sin parar, sigue ':'antes, ')+(exState[pareja].customName||planExList[pareja].name);
+  if(pareja>=0)cinta.textContent=(planEx.tipo||'Superserie').toUpperCase()+' '+planEx.bi+planEx.biPos+(planEx.musculo?' ('+planEx.musculo+')':'')+' · '+(planEx.biPos===1?'sin parar, sigue ':'antes, ')+(exState[pareja].customName||planExList[pareja].name);
   document.getElementById('ex-sets-info').textContent=planEx.sets+(planEx.nota&&!exState[currentEx].customName?' · '+planEx.nota:'');
 
   // Last week kg + progression suggestion
@@ -755,7 +755,7 @@ function renderEx(){
       lastKgTxt=prevSeries.map(s=>s.kg+'kg').join(' · ');
       const maxPrevKg=Math.max(...prevSeries.map(s=>s.kg));
       const targetKg=Math.round((maxPrevKg+2.5)*2)/2;
-      if(!['Zona 2','Pierna A','Pierna B'].includes(plan.name)){
+      if(!['Zona 2','Pierna A','Pierna B','Pierna y core','Pierna y gemelo'].includes(plan.name)){
         suggBar.style.display='';
         suggBar.innerHTML=`<div><div class="sugg-lbl">Semana pasada</div><div class="sugg-val" style="color:rgba(255,255,255,0.5)">${maxPrevKg} kg</div></div><div style="text-align:right"><div class="sugg-lbl">Objetivo hoy</div><div class="sugg-val" style="color:#00BEB8">≥ ${targetKg} kg 🎯</div></div>`;
       } else { suggBar.style.display='none'; }
@@ -932,7 +932,7 @@ function trasSerie(){
   const faltan=i=>exState[i].series.some(s=>!s.done);
   const cambio=ex.biPos===1&&faltan(otro);
   if(faltan(otro)){currentEx=otro;renderEx();}
-  restTotal=cambio?HF.DESCANSO_BI.cambio:HF.DESCANSO_BI.ronda;
+  restTotal=cambio?HF.DESCANSO_BI.cambio:(ex.ronda||HF.DESCANSO_BI.ronda);
   startRest();
 }
 

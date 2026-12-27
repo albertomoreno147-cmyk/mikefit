@@ -2163,7 +2163,8 @@ const workoutOptions=[
   {name:'Piernas',color:'#F97316'},
   {name:'Torso',color:'#EF4444'},
   {name:'Pierna 2',color:'#8B5CF6'},
-  ...Object.values(HF.planCombinado).filter(p=>p.name!=='Descanso'),
+  ...Object.values(HF.planBiseries).filter(p=>p.name!=='Descanso'),
+  ...Object.values(HF.planCombinado).filter(p=>p.name!=='Descanso').map(p=>({...p,oculto:true})),
   {name:'Descanso',color:'#94A3B8'},
 ].map(o=>({short:(Object.values(weekPlan).find(p=>p.name===o.name)||{}).short||o.name,...o}));
 
@@ -2381,7 +2382,7 @@ function renderDayDetail(which){
       <div class="workout-picker-dot" style="background:var(--border)"></div>
       <div class="workout-picker-name" style="color:var(--muted)">↩ Restaurar predeterminado</div>
     </div>
-    ${workoutOptions.map(opt=>`<div class="workout-picker-item" onclick="setWorkoutOverride('${selDate}',${selDow},'${opt.name}','${which}')">
+    ${workoutOptions.filter(o=>!o.oculto).map(opt=>`<div class="workout-picker-item" onclick="setWorkoutOverride('${selDate}',${selDow},'${opt.name}','${which}')">
       <div class="workout-picker-dot" style="background:${opt.color}"></div>
       <div class="workout-picker-name">${opt.name}</div>
       ${plan.name===opt.name?'<div class="workout-picker-active">✓ Activo</div>':''}
@@ -2392,7 +2393,7 @@ function renderDayDetail(which){
     <button onclick="moverDia('semana','${selDate}',-1)" aria-label="Día anterior">‹ Anterior</button>
     <button onclick="moverDia('semana','${selDate}',1)" aria-label="Día siguiente">Siguiente ›</button>
   </div>`:'';
-  const antiguo=HF.rutinaEn(selDate)==='combinada'&&HF.esClasico(plan.name)?`<div class="hf-antiguo">Este día guarda la rutina antigua porque tiene datos apuntados.<button class="hf-btn" onclick="diaABiseries('${selDate}','${which}')">Pasar este día a biseries</button></div>`:'';
+  const antiguo=HF.rutinaEn(selDate)==='biseries'&&HF.esAntiguo(plan.name)?`<div class="hf-antiguo">Este día guarda la rutina antigua porque tiene datos apuntados.<button class="hf-btn" onclick="diaABiseries('${selDate}','${which}')">Pasar este día a biseries</button></div>`:'';
   let html=navHtml+`<div class="day-view"><div class="day-view-header">
     <div class="day-view-title">${isToday?'Hoy — '+dateLabel:dateLabel}</div>
     <div style="display:flex;align-items:center;gap:6px;">
@@ -2427,7 +2428,7 @@ function renderDayDetail(which){
         </div>`;
       }).join('');
       const altsHtml=alts&&alts.length?`<div class="alts-section"><div class="alts-title">Alternativas</div><div class="alts-list">${alts.map(a=>`<div class="alt-btn" onclick="swapEx('${selDate}',${i},'${a}','${which}')">↔ ${a}</div>`).join('')}</div></div>`:'';
-      if(ex&&ex.biPos===1)html+=`<div class="hf-biserie"><div class="hf-biserie-tit">BISERIE ${ex.bi}<span>Haz los dos seguidos y descansa 90 s</span></div>`;
+      if(ex&&ex.biPos===1)html+=`<div class="hf-biserie"><div class="hf-biserie-tit">${(ex.tipo||'Superserie').toUpperCase()} ${ex.bi}${ex.musculo?' · '+ex.musculo.toUpperCase():''}<span>${ex.tipo==='Biserie'?'Mismo músculo':'Músculos distintos'}: haz los dos seguidos y descansa ${ex.ronda||90} s</span></div>`;
       html+=`<div class="ex-row-mini">
         <div class="ex-check-mini ${s.done?'done':''}" onclick="toggleExDay('${selDate}',${i},'${which}')">${s.done?'✓':''}</div>
         <div class="ex-info-mini">
@@ -4248,7 +4249,7 @@ function checkSerie(date,i,j,which){
     // Entre los dos ejercicios de una biserie, solo la pausa corta de cambio
     const j2=ex&&ex.biPos===1?exList.findIndex((e,k)=>k!==i&&e.bi===ex.bi):-1;
     const cambio=j2>=0&&s[j2]&&s[j2].series.some(sr=>sr&&!sr.done);
-    const secs=cambio?HF.DESCANSO_BI.cambio:(DB.get('rest_timer_secs')||90);
+    const secs=cambio?HF.DESCANSO_BI.cambio:(ex&&ex.biPos===2&&ex.ronda)||DB.get('rest_timer_secs')||90;
     startRestTimer(name,secs);
   }
 }
@@ -4327,17 +4328,17 @@ function guardarKeto(){
   DB.set('nutricion_settings',s);updateMacros();
 }
 function renderHealthFit(){
-  const comb=HF.rutinaEn(TODAY)==='combinada';
+  const comb=HF.rutinaEn(TODAY)==='biseries';
   document.getElementById('hf-rutina-txt').textContent=comb
-    ?'Usas la rutina de biseries: 5 días de unos 45 min. Haces dos ejercicios seguidos y descansas 90 s. Fin de semana libre.'
-    :'Usas la rutina clásica (push, pull y piernas). La de biseries junta dos ejercicios seguidos y son 5 días de unos 45 min.';
+    ?'Usas la rutina de biseries: 5 días de unos 45 min. Primero una superserie (músculos distintos) y al final biseries (mismo músculo). Fin de semana libre.'
+    :'Usas la rutina clásica (push, pull y piernas). La de biseries son 5 días de unos 45 min, con dos ejercicios seguidos.';
   document.getElementById('hf-rutina-btn').textContent=comb?'Volver a la clásica':'Usar biseries';
   const u=DB.get('hf_ultima_copia');
   document.getElementById('hf-copia-txt').textContent=(u?'Última copia: '+new Date(u).toLocaleDateString('es-ES')+'. ':'Todavía no has guardado ninguna copia. ')+'Incluye entrenos, comidas, peso, medidas y fotos.';
 }
 function cambiarRutinaUI(){
-  const id=HF.rutinaEn(TODAY)==='combinada'?'clasica':'combinada';
-  HF.dialogo(id==='combinada'?'¿Usar la rutina de biseries?':'¿Volver a la clásica?','Se aplica desde el lunes de esta semana. Lo que ya has entrenado se queda igual en tu historial.',[
+  const id=HF.rutinaEn(TODAY)==='biseries'?'clasica':'biseries';
+  HF.dialogo(id==='biseries'?'¿Usar la rutina de biseries?':'¿Volver a la clásica?','Se aplica desde el lunes de esta semana. Lo que ya has entrenado se queda igual en tu historial.',[
     ['Cambiar',()=>{HF.cambiarRutina(id,HF.lunesDe(TODAY),planDeFecha);renderHealthFit();updateHero();renderNextTraining();renderMonthCalendar();buildWeekStrip('dash');buildWeekStrip('semana');},true],
     ['Cancelar']]);
 }

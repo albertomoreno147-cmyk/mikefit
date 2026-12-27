@@ -6,6 +6,18 @@ const HF=(()=>{
   const guardar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 
   // ── RUTINA DE BISERIES (5 días, unos 45 min) ──────────────────────────────
+  // Superserie: dos ejercicios seguidos de músculos distintos.
+  // Biserie: dos ejercicios seguidos del MISMO músculo, al final del entreno.
+  const planBiseries={
+    1:{name:'Torso 1',color:'#00BEB8',short:'TOR 1'},
+    2:{name:'Pierna y core',color:'#F97316',short:'PIE+C'},
+    3:{name:'Torso 2 + bici',color:'#3B82F6',short:'TOR 2'},
+    4:{name:'Torso 3',color:'#EF4444',short:'TOR 3'},
+    5:{name:'Pierna y gemelo',color:'#8B5CF6',short:'PIE+G'},
+    6:{name:'Descanso',color:'#94A3B8',short:'REST'},
+    0:{name:'Descanso',color:'#94A3B8',short:'REST'},
+  };
+  // Primera versión (eran superseries). Solo se guarda para leer el historial.
   const planCombinado={
     1:{name:'Torso A',color:'#00BEB8',short:'TOR A'},
     2:{name:'Pierna A',color:'#F97316',short:'PIE A'},
@@ -19,6 +31,8 @@ const HF=(()=>{
   // Dos ejercicios seguidos de músculos distintos. Comparten "bi" y van juntos.
   const bi=(letra,x,y)=>[[x,y],[y,x]].map(([e,otro],i)=>({...e,bi:letra,biPos:i+1,
     nota:`Biserie ${letra}${i+1} con ${otro.name.toLowerCase()}`+(e.nota?'. '+e.nota:'')}));
+  const pareja=(tipo,letra,x,y,musculo='',ronda=90)=>[[x,y],[y,x]].map(([e,otro],i)=>({...e,bi:letra,biPos:i+1,tipo,musculo,ronda,
+    nota:(tipo==='Biserie'&&i===1?'Usa un 10-20 % menos de peso que en fresco':'Seguido de '+otro.name.toLowerCase()).replace(/^Seguido de/,i?'Justo después de':'Seguido de')+(e.nota?'. '+e.nota:'')}));
   const DESCANSO_BI={cambio:20,ronda:90};
   const sinKg={sinKg:true};
   // Las series de pierna no llevan "·RIR" a propósito: así el ajuste por
@@ -57,7 +71,43 @@ const HF=(()=>{
       ...bi('C',ej('Curl isquios máquina sentado','3×12',['Curl isquios máquina tumbado']),crunch()),
     ],
   };
+  // Sin biseries de cuádriceps ni de isquios a propósito, y el equilibrio va
+  // primero, en fresco. La pierna no lleva "·RIR" para que no le suba la carga.
+  Object.assign(ejercicios,{
+    'Torso 1':[
+      ...pareja('Superserie','A',ej('Press banca barra','3×6-8·RIR2',['Press banca mancuernas','Press en máquina']),ej('Remo polea sentado','3×8-10·RIR2',['Remo mancuerna un brazo'])),
+      ...pareja('Biserie','B',ej('Elevaciones laterales','3×15·RIR1',['Elevaciones laterales cable']),ej('Face pull polea','3×15·RIR1',['Elevaciones posteriores mancuernas']),'hombro'),
+      ...pareja('Biserie','C',ej('Extensión tríceps polea','3×12·RIR1',['Press francés (barra EZ)']),ej('Extensión tríceps sobre cabeza','3×10·RIR1',['Press francés (barra EZ)']),'tríceps'),
+    ],
+    'Pierna y core':[
+      equilibrio(),
+      ...pareja('Superserie','A',prensa(),ej('Elevación gemelos','3×15',['Elevación gemelos sentado'])),
+      ej('Curl isquios máquina tumbado','3×12',['Curl isquios máquina sentado']),
+      ej('Step-up a cajón bajo','3×10',[],'Por pierna, despacio',sinKg),
+      ...pareja('Biserie','B',crunch(),plancha(),'abdomen'),
+    ],
+    'Torso 2 + bici':[
+      ...pareja('Superserie','A',ej('Press inclinado mancuernas','3×10·RIR2',['Press inclinado barra']),ej('Remo mancuerna un brazo','3×10·RIR2',['Remo polea sentado'],'Usa el mismo banco')),
+      ...pareja('Biserie','B',ej('Curl mancuernas alternado','3×10·RIR1',['Curl bíceps barra']),ej('Curl martillo','3×10·RIR1',['Curl martillo polea']),'bíceps'),
+      ej('Intervalos en bici','1×10 min',[],'30 s fuerte y 60 s suave, 6 veces',sinKg),
+    ],
+    'Torso 3':[
+      ...pareja('Superserie','A',ej('Press militar mancuernas','3×10·RIR2',['Press Arnold']),ej('Jalón al pecho','3×8·RIR2',['Dominadas'])),
+      ...pareja('Biserie','B',ej('Press en máquina','3×10·RIR2',['Press banca mancuernas']),ej('Aperturas polea cruzada','3×12·RIR1',['Pec-Deck']),'pecho',120),
+      ...pareja('Biserie','C',ej('Jalón agarre neutro','3×10·RIR2',['Remo polea sentado']),ej('Jalón brazos rectos','3×12·RIR1',['Pullover en polea']),'espalda',120),
+    ],
+    'Pierna y gemelo':[
+      equilibrio(),
+      prensa(),
+      ej('Curl isquios máquina sentado','3×12',['Curl isquios máquina tumbado']),
+      ...pareja('Superserie','A',ej('Hip thrust barra','3×10',['Puente de glúteo']),plancha()),
+      ...pareja('Biserie','B',ej('Elevación gemelos','3×15',['Gemelos máquina']),ej('Elevación gemelos sentado','3×12'),'gemelo'),
+    ],
+  });
   const fichas={
+    'Press en máquina':{musculo:'Pecho',sec:['Tríceps','Hombro'],rest:120,como:'Ajusta el asiento para que las asas queden a la altura del pecho. Empuja sin bloquear los codos. Vuelve despacio.',errores:['Despegar la espalda del respaldo','Levantar los hombros']},
+    'Jalón brazos rectos':{musculo:'Espalda',sec:['Core'],rest:90,como:'De pie frente a la polea alta, brazos casi estirados. Baja la barra hasta los muslos. Sube despacio.',errores:['Doblar los codos y tirar con el tríceps','Balancear el cuerpo']},
+    'Extensión tríceps sobre cabeza':{musculo:'Tríceps',sec:[],rest:75,como:'Con cuerda o mancuerna por encima de la cabeza. Baja detrás de la nuca doblando los codos. Estira sin mover los hombros.',errores:['Abrir mucho los codos','Arquear la espalda']},
     'Puente de glúteo':{musculo:'Glúteo',sec:['Isquios','Core'],rest:60,como:'Tumbado boca arriba, rodillas dobladas y pies apoyados. Sube la cadera apretando el glúteo. Aguanta 1 segundo arriba. Baja despacio.',errores:['Arquear la espalda para subir más','Empujar con la punta del pie en vez del talón']},
     'Step-up a cajón bajo':{musculo:'Cuádriceps',sec:['Glúteo'],rest:75,como:'Apoya todo el pie en un cajón bajo. Sube empujando con esa pierna. Baja despacio, en 2 o 3 segundos.',errores:['Dejar que la rodilla se vaya hacia dentro','Impulsarte con la pierna de abajo']},
     'Equilibrio a una pierna':{musculo:'Core',sec:['Glúteo'],rest:30,como:'De pie sobre una pierna, rodilla ligeramente doblada. Mira a un punto fijo. Ten una pared cerca. Cambia de pierna.',errores:['Bloquear la rodilla estirada del todo']},
@@ -75,7 +125,7 @@ const HF=(()=>{
     return r;
   }
   function planBase(fecha,dow,planClasico){
-    return (rutinaEn(fecha)==='combinada'?planCombinado:planClasico)[dow];
+    return ({combinada:planCombinado,biseries:planBiseries}[rutinaEn(fecha)]||planClasico)[dow];
   }
   const tieneDatos=e=>Array.isArray(e)&&e.some(x=>x&&(x.done||x.isExtra||x.customName||(x.series||[]).some(s=>s&&(s.done||s.kg>0||s.reps))));
   // planDe(fecha) = nombre del plan que tenía esa fecha antes del cambio
@@ -94,26 +144,27 @@ const HF=(()=>{
     const d=new Date(fecha+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
     return d.toISOString().slice(0,10);
   }
-  const esClasico=n=>n!=='Descanso'&&!Object.values(planCombinado).some(p=>p.name===n);
+  const esAntiguo=n=>n!=='Descanso'&&!Object.values(planBiseries).some(p=>p.name===n);
   // Aparta lo escrito en un día (no lo borra) y lo deja libre para la rutina nueva
   function apartarDia(f){
     const v=localStorage.getItem('ex_'+f);
-    if(v&&tieneDatos(leer('ex_'+f)))localStorage.setItem('hf_apartado_'+f,v);
+    if(v&&tieneDatos(leer('ex_'+f))){let k='hf_apartado_'+f;while(localStorage.getItem(k))k+='_b';localStorage.setItem(k,v);}
     localStorage.removeItem('ex_'+f);localStorage.removeItem('plan_override_'+f);
   }
   // Activa las biseries una sola vez. Si luego vuelves a la clásica, se respeta.
   // Un día futuro no se ha entrenado: si tiene pesos escritos, eran de prueba.
   function activarBiseries(hoy,planDe){
-    if(leer('hf_biseries_v2'))return;
-    guardar('hf_biseries_v2',true);
+    if(leer('hf_biseries_v3'))return;
+    guardar('hf_biseries_v3',true);
+    if(leer('hf_biseries_v2')&&rutinaEn(hoy)==='clasica')return;
     const fechas=new Set();
     for(let i=0;i<localStorage.length;i++){const m=/^(?:ex|plan_override)_(\d{4}-\d\d-\d\d)$/.exec(localStorage.key(i));if(m)fechas.add(m[1]);}
     fechas.forEach(f=>{
-      if(f<hoy||!esClasico(planDe(f)))return;
+      if(f<hoy||!esAntiguo(planDe(f)))return;
       const hecho=(leer('ex_'+f)||[]).some(e=>e&&(e.done||(e.series||[]).some(s=>s&&s.done)));
       if(f>hoy||!hecho)apartarDia(f);
     });
-    cambiarRutina('combinada',lunesDe(hoy),planDe);
+    cambiarRutina('biseries',lunesDe(hoy),planDe);
   }
 
   // Acepta coma o punto decimal. Devuelve null si no es un número válido.
@@ -184,5 +235,5 @@ const HF=(()=>{
     f.append(c);document.body.append(f);c.querySelector('button').focus();
   }
 
-  return {DESCANSO_BI,planCombinado,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,apartarDia,esClasico,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
+  return {DESCANSO_BI,planCombinado,planBiseries,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,apartarDia,esAntiguo,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
 })();

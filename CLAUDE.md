@@ -67,7 +67,7 @@ Bottom Nav (4 tabs)
 - `supps` — estado de suplementos por día
 - `hf_rutinas` — rutina activa desde cada fecha (no borrar: el historial se lee por posición)
 - `hf_apartado_YYYY-MM-DD` — datos apartados al pasar un día a biseries
-- `hf_biseries_v2`, `hf_peso_inicial` — marcas de una sola vez (no borrar)
+- `hf_biseries_v2`, `hf_biseries_v3`, `hf_peso_inicial` — marcas de una sola vez (no borrar)
 - `hf_ultima_copia` — fecha de la última copia de seguridad
 - `mikefit_profile` — perfil del usuario (onboarding)
 
@@ -80,7 +80,7 @@ Bottom Nav (4 tabs)
 - **Sábado/Domingo:** Descanso
 - **Sábado/Domingo:** Descanso
 
-Rutina de biseries (opcional, en `healthfit.js`): no reordenar sus ejercicios una vez en uso, porque las series se guardan por posición.
+Rutina de biseries (en `healthfit.js`). Superserie = músculos distintos; biserie = mismo músculo. Para cambiarla, crear un plan nuevo con otros nombres: no reordenar sus ejercicios una vez en uso, porque las series se guardan por posición.
 
 ## Git
 - Repositorio: `https://github.com/albertomoreno147-cmyk/mikefit`

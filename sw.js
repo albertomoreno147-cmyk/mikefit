@@ -1,4 +1,4 @@
-const CACHE = 'mikefit-v1798370000';
+const CACHE = 'mikefit-v1798375000';
 const APP_SHELL = [
   './index.html',
   './workout.html',
