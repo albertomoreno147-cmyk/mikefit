@@ -349,7 +349,7 @@ const DB={
   set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))
 };
 const now=new Date();
-const TODAY=now.toISOString().split('T')[0];
+const TODAY=HF.fechaLocal(now);
 
 const weekPlan={
   1:{name:'PUSH',color:'#00BEB8'},
@@ -744,7 +744,7 @@ function renderEx(){
   document.getElementById('ex-sets-info').textContent=planEx.sets+(planEx.nota&&!exState[currentEx].customName?' · '+planEx.nota:'');
 
   // Last week kg + progression suggestion
-  const prevDate=new Date(now.getTime()-7*86400000).toISOString().split('T')[0];
+  const prevDate=HF.fechaLocal(new Date(now.getTime()-7*86400000));
   // Solo compara si hace 7 días tocaba el mismo entreno: se guarda por posición
   const prevState=getPlanForDateWO(prevDate,new Date(prevDate+'T12:00:00').getDay()).name===plan.name?DB.get('ex_'+prevDate):null;
   let lastKgTxt='—';
@@ -1038,7 +1038,7 @@ function prevEx(){
 // ── HISTORY ───────────────────────────────────────────────────────────────────
 function renderHistory(){
   const el=document.getElementById('history-list');
-  const prevDate=new Date(now.getTime()-7*86400000).toISOString().split('T')[0];
+  const prevDate=HF.fechaLocal(new Date(now.getTime()-7*86400000));
   // Solo compara si hace 7 días tocaba el mismo entreno: se guarda por posición
   const prevState=getPlanForDateWO(prevDate,new Date(prevDate+'T12:00:00').getDay()).name===plan.name?DB.get('ex_'+prevDate):null;
   if(!prevState||!prevState[currentEx]){

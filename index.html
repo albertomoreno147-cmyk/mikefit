@@ -124,8 +124,9 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
 .week-strip{display:flex;gap:6px;margin-bottom:14px;}
 .day-pill{flex:1;background:var(--surface);border-radius:12px;padding:8px 3px;text-align:center;cursor:pointer;transition:all 0.15s;box-shadow:var(--shadow);}
 .day-pill.today{background:var(--teal-dim);outline:2px solid var(--teal);outline-offset:-1px;}
-.day-pill.selected{outline:2px solid rgba(0,0,0,0.12);outline-offset:-1px;}
+.day-pill.selected{outline:2px solid var(--text);outline-offset:-1px;}
 .day-name{font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:600;text-transform:uppercase;}
+.day-num{font-size:16px;font-weight:800;color:var(--text);line-height:1.1;margin-bottom:3px;}
 .day-type{font-size:9px;font-weight:700;}
 .day-dot{width:5px;height:5px;border-radius:50%;margin:4px auto 0;}
 .day-check{font-size:9px;margin-top:2px;color:var(--green);}
@@ -1010,16 +1011,17 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
         <div class="card">
           <div class="prof-data-grid">
             <div class="prof-data-item" role="button" tabindex="0" style="cursor:pointer" onclick="editarPeso()"><div class="prof-data-val" style="text-decoration:underline" id="prof-peso">77.5</div><div class="prof-data-lbl">Peso kg</div></div>
-            <div class="prof-data-item"><div class="prof-data-val">180</div><div class="prof-data-lbl">Talla cm</div></div>
-            <div class="prof-data-item"><div class="prof-data-val">25</div><div class="prof-data-lbl">Edad</div></div>
-            <div class="prof-data-item"><div class="prof-data-val">18.2%</div><div class="prof-data-lbl">% Grasa</div></div>
+            <div class="prof-data-item" role="button" tabindex="0" style="cursor:pointer" onclick="editarDato('height')"><div class="prof-data-val" style="text-decoration:underline" id="prof-altura">—</div><div class="prof-data-lbl">Altura cm</div></div>
+            <div class="prof-data-item" role="button" tabindex="0" style="cursor:pointer" onclick="editarDato('age')"><div class="prof-data-val" style="text-decoration:underline" id="prof-edad">—</div><div class="prof-data-lbl">Edad</div></div>
+            <div class="prof-data-item" role="button" tabindex="0" style="cursor:pointer" onclick="editarDato('bodyfat')"><div class="prof-data-val" style="text-decoration:underline" id="prof-grasa">—</div><div class="prof-data-lbl">% Grasa</div></div>
           </div>
+          <div class="hf-txt" style="margin-bottom:10px">Toca un dato para cambiarlo.</div>
           <div style="display:flex;gap:8px;margin-bottom:10px">
             <button id="gender-male" onclick="setGender('male')" style="flex:1;padding:9px;border-radius:10px;border:2px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">🏋️‍♂️ Hombre</button>
             <button id="gender-female" onclick="setGender('female')" style="flex:1;padding:9px;border-radius:10px;border:2px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">🏋️‍♀️ Mujer</button>
           </div>
           <div class="prof-goal-row">
-            <div class="prof-goal-lbl">Objetivo: 73 kg</div>
+            <div class="prof-goal-lbl" id="prof-objetivo" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline;padding:14px 0" onclick="editarDato('target')">Objetivo: 73 kg</div>
             <div class="prof-goal-bar"><div class="prof-goal-fill" id="prof-goal-fill" style="width:35%"></div></div>
             <div class="prof-goal-pct" id="prof-goal-pct">35%</div>
           </div>
@@ -1202,7 +1204,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
 <script>
 const DB={get:k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const now=new Date();
-const TODAY=now.toISOString().split('T')[0];
+const TODAY=HF.fechaLocal(now);
 const months=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const dayNames=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const START=new Date('2026-05-18');
@@ -1240,7 +1242,7 @@ function getStreak(){
     const check=new Date(now);check.setDate(check.getDate()-offset);
     const dow=check.getDay();
     if(weekPlan[dow].name==='Descanso')continue;
-    const date=check.toISOString().split('T')[0];
+    const date=HF.fechaLocal(check);
     const exS=DB.get('ex_'+date);
     const isDone=exS&&exS.length>0&&exS.filter(e=>!e.isExtra).every(e=>e.done);
     if(isDone){s++;}else if(date===TODAY){continue;}else{break;}
@@ -1295,7 +1297,7 @@ function _hasSemanasPerfectas(){
     const exS=DB.get(k)||[];
     if(!(exS.length>0&&exS.filter(e=>!e.isExtra).every(e=>e.done)))return;
     const dow=d.getDay();const mon=new Date(d);mon.setDate(d.getDate()-(dow===0?6:dow-1));
-    const wk=mon.toISOString().split('T')[0];
+    const wk=HF.fechaLocal(mon);
     wkMap[wk]=(wkMap[wk]||0)+1;
   });
   return Object.values(wkMap).some(c=>c>=5);
@@ -1360,7 +1362,7 @@ function renderLogros(){
 function _getWeekDates(){
   const mon=new Date(now);const dow=mon.getDay();mon.setDate(mon.getDate()-(dow===0?6:dow-1));
   const dates=[];
-  for(let d=0;d<7;d++){const day=new Date(mon);day.setDate(mon.getDate()+d);if(day>now)break;dates.push({dateStr:day.toISOString().split('T')[0],dow:day.getDay()});}
+  for(let d=0;d<7;d++){const day=new Date(mon);day.setDate(mon.getDate()+d);if(day>now)break;dates.push({dateStr:HF.fechaLocal(day),dow:day.getDay()});}
   return dates;
 }
 
@@ -1438,7 +1440,7 @@ function buildWeekRing(){
   const mondayOff=dow===0?-6:1-dow;
   const weekDays=[1,2,3,4,5,6,0].map((d,i)=>{
     const dt=new Date(todayObj);dt.setDate(todayObj.getDate()+mondayOff+i);
-    const ds=dt.toISOString().slice(0,10);
+    const ds=HF.fechaLocal(dt);
     const plan=getPlanForDate(ds,d);
     const isRest=plan.name==='Descanso';
     const isFuture=ds>TODAY;
@@ -2147,7 +2149,7 @@ function getDateForDow(dow,weekOffset=0){
   const cur=now.getDay()===0?7:now.getDay();
   const tgt=dow===0?7:dow;
   d.setDate(d.getDate()-(cur-tgt)+(weekOffset*7));
-  return d.toISOString().split('T')[0];
+  return HF.fechaLocal(d);
 }
 
 let selectedDateDash=TODAY;
@@ -2190,10 +2192,10 @@ function changeWeek(dir){
 function updateWeekNavLabel(){
   const el=document.getElementById('week-nav-label');
   if(!el)return;
-  if(weekOffsetSemana===0){el.textContent='Esta semana';return;}
+  
   const mon=new Date(getDateForDow(1,weekOffsetSemana)+'T12:00:00');
   const sun=new Date(getDateForDow(0,weekOffsetSemana)+'T12:00:00');
-  el.textContent=`${mon.getDate()} ${months[mon.getMonth()].slice(0,3)} — ${sun.getDate()} ${months[sun.getMonth()].slice(0,3)}`;
+  el.textContent=(weekOffsetSemana===0?'Esta semana · ':'')+`${mon.getDate()} ${months[mon.getMonth()].slice(0,3)} — ${sun.getDate()} ${months[sun.getMonth()].slice(0,3)}`;
 }
 
 function toggleWorkoutPicker(which){
@@ -2235,7 +2237,7 @@ function buildWeekStrip(which){
     const hasData=exS&&exS.some(e=>e.done);
     const div=document.createElement('div');
     div.className='day-pill'+(isToday?' today':'')+(isSel&&!isToday?' selected':'');
-    div.innerHTML=`<div class="day-name">${['L','M','X','J','V','S','D'][i]}</div><div class="day-type" style="color:${p.color}">${p.short}</div><div class="day-dot" style="background:${p.color}"></div><div class="day-check">${hasData?'✓':''}</div>`;
+    div.innerHTML=`<div class="day-name">${['L','M','X','J','V','S','D'][i]}</div><div class="day-num">${Number(date.slice(8))}</div><div class="day-type" style="color:${p.color}">${p.short}</div><div class="day-dot" style="background:${p.color}"></div><div class="day-check">${hasData?'✓':''}</div>`;
     div.onclick=()=>selectDay(which,date,dow);
     strip.appendChild(div);
   });
@@ -2248,7 +2250,7 @@ function semanaDe(date){
 }
 function moverDia(which,date,n){
   const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);
-  selectDay(which,d.toISOString().slice(0,10),d.getUTCDay());
+  selectDay(which,HF.fechaLocal(d),d.getUTCDay());
 }
 function diaABiseries(date,which){
   HF.dialogo('¿Pasar este día a biseries?','Este día tiene datos de la rutina antigua. Los aparto y dejan de contar en tu historial. No se borran del móvil.',[
@@ -2258,7 +2260,7 @@ function diaABiseries(date,which){
 function verProximo(which){
   for(let n=1;n<8;n++){
     const d=new Date(TODAY+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);
-    const f=d.toISOString().slice(0,10);
+    const f=HF.fechaLocal(d);
     if(getPlanForDate(f,d.getUTCDay()).name!=='Descanso'){selectDay('semana',f,d.getUTCDay());return;}
   }
 }
@@ -2325,7 +2327,7 @@ function renderNextTraining(){
     const d=new Date(now);
     d.setDate(d.getDate()+offset);
     const dow=d.getDay();
-    const date=d.toISOString().split('T')[0];
+    const date=HF.fechaLocal(d);
     const p=getPlanForDate(date,dow);
     if(p.name==='Descanso')continue;
     const exS=DB.get('ex_'+date);
@@ -2375,7 +2377,7 @@ function renderDayDetail(which){
   if(!exState||exState.length<exList.length){
     exState=exList.map(e=>({done:false,series:Array(e.numSets).fill(null).map(()=>({kg:0,reps:''})),alts:e.alts}));
   }
-  const prevDate=new Date(dateObj.getTime()-7*86400000).toISOString().split('T')[0];
+  const prevDate=HF.fechaLocal(new Date(dateObj.getTime()-7*86400000));
   const prevState=getPlanForDate(prevDate,selDow).name===plan.name?DB.get('ex_'+prevDate):null;
   const pickerHtml=`<div id="workout-picker-${which}" style="display:none" class="workout-picker">
     <div class="workout-picker-item" onclick="restoreDefaultWorkout('${selDate}','${which}')">
@@ -3066,7 +3068,7 @@ function renderBibDetalle(){
       </div>`;
   } else {
     const allDates=[];
-    for(let i=0;i<30;i++){const d=new Date(now);d.setDate(d.getDate()-i);const date=d.toISOString().split('T')[0];const exS=DB.get('ex_'+date);if(exS){const found=exS.find(e=>e.id===ex.id);if(found&&found.done)allDates.push({date,sets:found.sets});}}
+    for(let i=0;i<30;i++){const d=new Date(now);d.setDate(d.getDate()-i);const date=HF.fechaLocal(d);const exS=DB.get('ex_'+date);if(exS){const found=exS.find(e=>e.id===ex.id);if(found&&found.done)allDates.push({date,sets:found.sets});}}
     const rm1=getBestEstimated1RM(ex.name);
     const rm1Html=rm1>0?`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--teal-dim);border-radius:10px;padding:10px 14px;margin-bottom:12px"><span style="font-size:12px;color:var(--muted);font-weight:600">1RM ESTIMADO</span><span style="font-size:18px;font-weight:700;color:var(--teal)">~${rm1} kg</span></div>`:'';
     tabContent=allDates.length
@@ -3173,15 +3175,43 @@ function savePeso(){
   ponerPeso(v);el.value='';aviso.textContent='Guardado: '+String(v).replace('.',',')+' kg.';
 }
 function editarPeso(i,aviso){
-  const caja=document.createElement('input');
-  caja.type='text';caja.inputMode='decimal';caja.id='peso-editar';caja.setAttribute('aria-label','Peso en kg');
-  caja.style.cssText='width:100%;min-height:48px;border:1px solid var(--muted);border-radius:12px;background:var(--bg);color:var(--text);font:700 20px Inter,sans-serif;text-align:center';
+  const caja=cajaNumero('peso-editar','Peso en kg');
   caja.value=String(i===undefined?getCurrentWeight():pesoLog[i].val).replace('.',',');
   const botones=[['Guardar',()=>{const v=pesoValido(caja.value);v===null?editarPeso(i,'Escribe un peso entre 40 y 200 kg, por ejemplo 84,2.'):ponerPeso(v,i);},true]];
   if(i!==undefined&&pesoLog.length>1)botones.push(['Borrar esta pesada',()=>{pesoLog.splice(i,1);guardarPesoLog();}]);
   botones.push(['Cancelar']);
   HF.dialogo(i===undefined?'Tu peso de hoy':'Peso del '+pesoLog[i].date,aviso||'En kilos. Puedes usar coma.',botones,caja);
   caja.focus();caja.select();
+}
+
+// ---- DATOS DEL PERFIL ----
+const pesoObjetivo=()=>(DB.get('mikefit_profile')||{}).target||73;
+const DATOS_PERFIL={
+  height:['Tu altura','En centímetros, por ejemplo 175.',120,230,0],
+  age:['Tu edad','En años.',14,100,0],
+  bodyfat:['Tu % de grasa','Por ejemplo 19,5.',3,60,1],
+  target:['Tu peso objetivo','En kilos, por ejemplo 75.',45,200,1],
+};
+function editarDato(campo,aviso){
+  const [titulo,ayuda,min,max,dec]=DATOS_PERFIL[campo],prof=DB.get('mikefit_profile')||{};
+  const caja=cajaNumero('dato-editar',titulo);
+  caja.value=String(campo==='target'?pesoObjetivo():prof[campo]??'').replace('.',',');
+  HF.dialogo(titulo,aviso||ayuda,[['Guardar',()=>{
+    let v=HF.num(caja.value);
+    // Altura escrita en metros (1,74)
+    if(campo==='height'&&v!==null&&v<3)v=v*100;
+    if(v===null||v<min||v>max){editarDato(campo,'Escribe un número entre '+min+' y '+max+'.');return;}
+    const p=DB.get('mikefit_profile')||{};p[campo]=dec?Math.round(v*10)/10:Math.round(v);
+    DB.set('mikefit_profile',p);
+    renderProfile();renderProgreso();
+  },true],['Cancelar']],caja);
+  caja.focus();caja.select();
+}
+function cajaNumero(id,etiqueta){
+  const caja=document.createElement('input');
+  caja.type='text';caja.inputMode='decimal';caja.id=id;caja.autocomplete='off';caja.setAttribute('aria-label',etiqueta);
+  caja.style.cssText='width:100%;min-height:48px;border:1px solid var(--muted);border-radius:12px;background:var(--bg);color:var(--text);font:700 20px Inter,sans-serif;text-align:center';
+  return caja;
 }
 
 // ---- NOTES ----
@@ -3254,7 +3284,7 @@ function renderMonthCalendar(){
   const monthName=months[calMonth].charAt(0).toUpperCase()+months[calMonth].slice(1);
   const firstDay=new Date(calYear,calMonth,1);
   const lastDay=new Date(calYear,calMonth+1,0);
-  const startDow=firstDay.getDay();
+  const startDow=(firstDay.getDay()+6)%7; // la semana empieza en lunes
   const todayStr=TODAY;
 
   let html=`<div class="month-cal-header">
@@ -3268,7 +3298,7 @@ function renderMonthCalendar(){
   </div>
   <div class="cal-grid">`;
 
-  ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].forEach(d=>{
+  ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(d=>{
     html+=`<div class="cal-dow">${d}</div>`;
   });
 
@@ -3460,7 +3490,7 @@ function renderProfile(){
   let sesiones=0;
   for(let i=0;i<=diffDays;i++){
     const d=new Date(START);d.setDate(d.getDate()+i);
-    const date=d.toISOString().split('T')[0];
+    const date=HF.fechaLocal(d);
     const plan=weekPlan[d.getDay()];
     if(plan.name==='Descanso')continue;
     const exS=DB.get('ex_'+date);
@@ -3473,7 +3503,10 @@ function renderProfile(){
   const pInicial=(pesoLog[0]?.val)||80.1;
   const perdido=Math.round((pInicial-pActual)*10)/10;
   const perdidoEl=document.getElementById('prof-perdido');
-  if(perdidoEl)perdidoEl.textContent=(perdido>0?'−':'')+Math.abs(perdido)+'kg';
+  if(perdidoEl){
+    perdidoEl.textContent=(perdido>0?'−':perdido<0?'+':'')+Math.abs(perdido)+'kg';
+    if(perdidoEl.nextElementSibling)perdidoEl.nextElementSibling.textContent=perdido<0?'Ganado':'Perdido';
+  }
   // Peso actual
   const pesoEl=document.getElementById('prof-peso');
   if(pesoEl)pesoEl.textContent=pActual;
@@ -3481,8 +3514,12 @@ function renderProfile(){
   const semana=Math.max(1,Math.ceil((diffDays+1)/7));
   const subLbl=document.getElementById('prof-sub-lbl');
   if(subLbl)subLbl.textContent=`Recomposición corporal · Semana ${semana}`;
-  // Progreso al objetivo (peso inicial → 73kg)
-  const pesoObj=73;
+  const datos=DB.get('mikefit_profile')||{};
+  const poner=(id,v,suf='')=>{const e=document.getElementById(id);if(e)e.textContent=v?String(v).replace('.',',')+suf:'—';};
+  poner('prof-altura',datos.height);poner('prof-edad',datos.age);poner('prof-grasa',datos.bodyfat,'%');
+  // Progreso al objetivo (desde el peso inicial)
+  const pesoObj=pesoObjetivo();
+  poner('prof-objetivo','Objetivo: '+pesoObj,' kg');
   const pct=Math.min(100,Math.max(0,Math.round((pInicial-pActual)/(pInicial-pesoObj)*100)));
   const fillEl=document.getElementById('prof-goal-fill');
   if(fillEl)fillEl.style.width=pct+'%';
@@ -3579,7 +3616,7 @@ function addProgressPhoto(input){
       const url=canvas.toDataURL('image/jpeg',0.70);
       const d=new Date();
       const label=d.getDate()+' '+months[d.getMonth()].slice(0,3)+' '+d.getFullYear();
-      photos.push({id:Date.now().toString(36),date:d.toISOString().slice(0,10),label,dataUrl:url});
+      photos.push({id:Date.now().toString(36),date:HF.fechaLocal(d),label,dataUrl:url});
       DB.set('progress_photos',photos);
       renderPhotoGrid();
     };
@@ -3993,7 +4030,7 @@ function saveMedidas(){
   if(!Object.keys(vals).length)return;
   const log=DB.get('medidas_log')||[];
   const d=new Date();
-  log.push({...vals,date:d.toISOString().slice(0,10),label:d.getDate()+' '+months[d.getMonth()].slice(0,3)+' '+d.getFullYear()});
+  log.push({...vals,date:HF.fechaLocal(d),label:d.getDate()+' '+months[d.getMonth()].slice(0,3)+' '+d.getFullYear()});
   DB.set('medidas_log',log);
   MEDIDA_FORM_KEYS.forEach(k=>{document.getElementById('m-'+k).value='';});
   renderMedidas();
@@ -4061,7 +4098,7 @@ function renderCargasSemana(){
     const res={};
     for(let d=0;d<7;d++){
       const dt=new Date(start);dt.setDate(start.getDate()+d);
-      const ds=dt.toISOString().slice(0,10);
+      const ds=HF.fechaLocal(dt);
       const ddow=dt.getDay();
       const plan=getPlanForDate(ds,ddow);
       if(plan.name==='Descanso')continue;
@@ -4132,7 +4169,7 @@ function renderMuscleAnalytics(){
   const el=document.getElementById('muscle-chart');
   if(!el)return;
   const cutoff=muscleAnDays>0
-    ?new Date(now.getTime()-muscleAnDays*86400000).toISOString().split('T')[0]
+    ?HF.fechaLocal(new Date(now.getTime()-muscleAnDays*86400000))
     :'2000-01-01';
   const volumen={};
   Object.keys(localStorage).filter(k=>k.startsWith('ex_')).forEach(k=>{
@@ -4195,6 +4232,8 @@ function renderProgreso(){
   const pActual=parseFloat(log[log.length-1]?.val??log[log.length-1]?.kg)||null;
   const pInicial=parseFloat(log[0]?.val??log[0]?.kg)||null;
   const pesoActualEl=document.getElementById('prog-peso-actual');
+  const objEl=document.getElementById('prog-peso-obj');
+  if(objEl)objEl.textContent='Objetivo: '+String(pesoObjetivo()).replace('.',',')+' kg';
   if(pesoActualEl)pesoActualEl.innerHTML=(pActual?pActual:'—')+'<span style="font-size:15px">kg</span>';
   const perdidoEl=document.getElementById('prog-perdido');
   if(perdidoEl&&pActual&&pInicial){
@@ -4211,7 +4250,7 @@ function renderProgreso(){
   // Días gym esta semana
   let diasGym=0;
   for(let i=0;i<7;i++){const d=new Date(now);d.setDate(d.getDate()-d.getDay()+(i===0?0:i)+1-(d.getDay()===0?7:0));
-    const dow=d.getDay();const date=d.toISOString().split('T')[0];
+    const dow=d.getDay();const date=HF.fechaLocal(d);
     if(weekPlan[dow]?.name==='Descanso')continue;
     const exS=DB.get('ex_'+date);
     if(exS&&exS.length>0&&exS.some(e=>e.series?.some(s=>s?.done)))diasGym++;
@@ -4368,6 +4407,7 @@ async function restaurarCopiaUI(input){
 }
 
 // ---- INIT ----
+updateWeekNavLabel();
 history.replaceState({...pantalla(),pasos:0},'');
 renderHealthFit();
 applyTheme();
@@ -4417,6 +4457,8 @@ window.addEventListener('pageshow', e => {
 // (sin cierre completo), así que forzamos la comprobación aquí también.
 document.addEventListener('visibilitychange', () => {
   if(!document.hidden){
+    // Si ha cambiado el día con la app abierta, se recarga con la fecha de hoy
+    if(HF.fechaLocal(new Date())!==TODAY){location.reload();return;}
     updateHero();
     renderNextTraining();
     if(swReg)swReg.update().catch(()=>{});

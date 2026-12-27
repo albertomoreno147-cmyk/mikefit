@@ -139,6 +139,9 @@ const HF=(()=>{
     guardar('hf_rutinas',historial().filter(h=>h.desde<hoy).concat({desde:hoy,id}));
   }
 
+  // Fecha AAAA-MM-DD en la hora del móvil (toISOString da la de Londres)
+  const fechaLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+
   // La semana en curso cambia entera: los días ya entrenados conservan su plan
   function lunesDe(fecha){
     const d=new Date(fecha+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
@@ -235,5 +238,5 @@ const HF=(()=>{
     f.append(c);document.body.append(f);c.querySelector('button').focus();
   }
 
-  return {DESCANSO_BI,planCombinado,planBiseries,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,apartarDia,esAntiguo,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
+  return {DESCANSO_BI,fechaLocal,planCombinado,planBiseries,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,apartarDia,esAntiguo,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
 })();
