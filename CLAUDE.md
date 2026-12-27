@@ -66,6 +66,7 @@ Bottom Nav (4 tabs)
 - `peso_log` — historial de peso
 - `supps` — estado de suplementos por día
 - `hf_rutinas` — rutina activa desde cada fecha (no borrar: el historial se lee por posición)
+- `hf_biseries_auto`, `hf_peso_inicial` — marcas de una sola vez (no borrar)
 - `hf_ultima_copia` — fecha de la última copia de seguridad
 - `mikefit_profile` — perfil del usuario (onboarding)
 

@@ -1,4 +1,4 @@
-const CACHE = 'mikefit-v1798360000';
+const CACHE = 'mikefit-v1798365000';
 const APP_SHELL = [
   './index.html',
   './workout.html',
@@ -122,6 +122,20 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+
+  // Páginas y código: primero la red, para no quedarse en una versión vieja.
+  // Si no hay conexión o tarda más de 3 s, usa lo guardado.
+  if (url.origin === location.origin && (e.request.mode === 'navigate' || /\.(html|js)$/.test(url.pathname))) {
+    const guardado = () => caches.match(e.request, { ignoreSearch: true })
+      .then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+    const red = fetch(e.request, { cache: 'no-cache' }).then(res => {
+      if (res && res.status === 200) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); }
+      return res;
+    });
+    const espera = new Promise(ok => setTimeout(ok, 3000)).then(guardado);
+    e.respondWith(Promise.race([red, espera.then(r => r || red)]).catch(() => guardado().then(r => r || Response.error())));
+    return;
+  }
 
   // Same-origin (app files): cache-first, actualiza en background
   if (url.origin === location.origin) {

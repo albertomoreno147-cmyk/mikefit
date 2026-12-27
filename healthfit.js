@@ -89,6 +89,24 @@ const HF=(()=>{
     guardar('hf_rutinas',historial().filter(h=>h.desde<hoy).concat({desde:hoy,id}));
   }
 
+  // La semana en curso cambia entera: los días ya entrenados conservan su plan
+  function lunesDe(fecha){
+    const d=new Date(fecha+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+    return d.toISOString().slice(0,10);
+  }
+  // Activa las biseries una sola vez. Si luego vuelves a la clásica, se respeta.
+  function activarBiseries(hoy,planDe){
+    if(leer('hf_biseries_auto'))return;
+    guardar('hf_biseries_auto',true);
+    if(!historial().length||rutinaEn(hoy)==='combinada')cambiarRutina('combinada',lunesDe(hoy),planDe);
+  }
+
+  // Acepta coma o punto decimal. Devuelve null si no es un número válido.
+  function num(v){
+    const t=String(v).trim().replace(',','.');
+    return /^\d+(\.\d*)?$|^\.\d+$/.test(t)?parseFloat(t):null;
+  }
+
   // ── MODO KETO ─────────────────────────────────────────────────────────────
   const ketoDef={ketoKcal:2100,ketoProt:160,ketoCarb:35};
   const limites={ketoKcal:[1500,4500],ketoProt:[80,260],ketoCarb:[15,80]};
@@ -151,5 +169,5 @@ const HF=(()=>{
     f.append(c);document.body.append(f);c.querySelector('button').focus();
   }
 
-  return {DESCANSO_BI,planCombinado,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
+  return {DESCANSO_BI,planCombinado,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
 })();

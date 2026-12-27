@@ -746,7 +746,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
         <div class="card-title">Tus objetivos calóricos</div>
         <div class="nutr-goal-row">
           <div class="nutr-goal-lbl">Peso usado (desde Progreso)</div>
-          <div class="nutr-goal-val" id="ns-peso">— kg</div>
+          <div class="nutr-goal-val" id="ns-peso" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline" onclick="editarPeso()">— kg</div>
         </div>
         <div class="nutr-goal-row">
           <div class="nutr-goal-lbl" id="hf-keto-lbl">Modo keto</div>
@@ -836,7 +836,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
         <div id="peso-chart"></div>
         <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
           <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em">Registrar peso</div>
-          <div class="peso-input-row"><input type="number" step="0.1" placeholder="77.5" id="peso-input"><button class="save-btn-sm" onclick="savePeso()">OK</button></div>
+          <div class="peso-input-row"><input type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 84,2" aria-label="Peso en kg" id="peso-input"><button class="save-btn-sm" onclick="savePeso()">OK</button></div>
+          <div class="hf-txt" id="peso-aviso" role="status">Para corregir una pesada, tócala en la lista.</div>
         </div>
         <div id="peso-log" style="margin-top:4px"></div>
       </div>
@@ -1001,7 +1002,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
         <div class="settings-section-lbl">Datos corporales</div>
         <div class="card">
           <div class="prof-data-grid">
-            <div class="prof-data-item"><div class="prof-data-val" id="prof-peso">77.5</div><div class="prof-data-lbl">Peso kg</div></div>
+            <div class="prof-data-item" role="button" tabindex="0" style="cursor:pointer" onclick="editarPeso()"><div class="prof-data-val" style="text-decoration:underline" id="prof-peso">77.5</div><div class="prof-data-lbl">Peso kg</div></div>
             <div class="prof-data-item"><div class="prof-data-val">180</div><div class="prof-data-lbl">Talla cm</div></div>
             <div class="prof-data-item"><div class="prof-data-val">25</div><div class="prof-data-lbl">Edad</div></div>
             <div class="prof-data-item"><div class="prof-data-val">18.2%</div><div class="prof-data-lbl">% Grasa</div></div>
@@ -1209,7 +1210,10 @@ const streak=Math.max(1,diffDays+1);
     DB.set('medidas_log',mLog);
   }
   const pLog=DB.get('peso_log')||[];
-  if(!pLog.some(p=>p.date==='10 ago')){
+  // Una sola vez: si borras esa pesada, no debe volver a aparecer
+  const yaSembrado=DB.get('hf_peso_inicial');
+  DB.set('hf_peso_inicial',true);
+  if(!yaSembrado&&!pLog.some(p=>p.date==='10 ago')){
     const lastVal=pLog.length?pLog[pLog.length-1].val:null;
     const diff=lastVal!=null?Math.round((79.3-lastVal)*10)/10:null;
     pLog.push({date:'10 ago',val:79.3,diff});
@@ -2160,6 +2164,8 @@ function getPlanForDate(date,dow){
   if(override){const opt=workoutOptions.find(o=>o.name===override);if(opt)return opt;}
   return HF.planBase(date,dow,weekPlan);
 }
+const planDeFecha=f=>getPlanForDate(f,new Date(f+'T12:00:00').getDay()).name;
+HF.activarBiseries(TODAY,planDeFecha);
 
 function changeWeek(dir){
   weekOffsetSemana+=dir;
@@ -2345,7 +2351,7 @@ function renderDayDetail(which){
         return `<div class="serie-box-input${sd?' sdone':''}">
           <div class="s-btn" onclick="chgKg('${selDate}',${i},${j},-2.5,'${which}')">−</div>
           <span>S${j+1}</span>
-          <input type="number" value="${sr&&sr.kg||''}" placeholder="kg" onchange="setKg('${selDate}',${i},${j},this.value)">
+          <input type="text" inputmode="decimal" value="${sr&&sr.kg||''}" placeholder="kg" aria-label="Kilos" onfocus="this.select()" onchange="setKg('${selDate}',${i},${j},this.value)">
           <input type="number" value="${sr&&sr.reps||''}" placeholder="r" onchange="setReps('${selDate}',${i},${j},this.value)" style="width:28px">
           <div class="s-btn" onclick="chgKg('${selDate}',${i},${j},2.5,'${which}')">+</div>
           <div class="s-btn s-check${sd?' sdone':''}" onclick="checkSerie('${selDate}',${i},${j},'${which}')">✓</div>
@@ -2419,7 +2425,7 @@ function setKg(date,i,j,v){
   const exList=allExercises[plan.name]||[];
   let s=DB.get('ex_'+date)||exList.map(e=>({done:false,series:Array(e.numSets).fill(null).map(()=>({kg:0,reps:''})),alts:e.alts}));
   if(!s[i]||!s[i].series[j])return;
-  s[i].series[j].kg=parseFloat(v)||0;
+  s[i].series[j].kg=Math.min(500,HF.num(v)||0);
   DB.set('ex_'+date,s);
 }
 
@@ -3070,24 +3076,40 @@ let pesoLog=DB.get('peso_log')||[{date:'18 may',val:78.4,diff:null},{date:'24 ma
 function renderPesoLog(){
   const el=document.getElementById('peso-log');
   if(!el)return;
-  el.innerHTML=pesoLog.slice().reverse().map(p=>{
+  el.innerHTML=pesoLog.map((p,i)=>[p,i]).reverse().map(([p,i])=>{
     let ds='';
     if(p.diff!==null){const col=p.diff<0?'var(--green)':p.diff>0?'var(--red)':'var(--muted)';ds=`<span style="font-size:12px;font-weight:700;color:${col}">${p.diff>0?'+':''}${p.diff.toFixed(1)}kg</span>`;}
-    return `<div class="peso-log-item"><span style="font-size:12px;color:var(--muted)">${p.date}</span><span style="font-size:14px;font-weight:700">${p.val}kg</span>${ds}</div>`;
+    return `<div class="peso-log-item" role="button" tabindex="0" style="cursor:pointer;min-height:44px" onclick="editarPeso(${i})"><span style="font-size:12px;color:var(--muted)">${p.date}</span><span style="font-size:14px;font-weight:700">${p.val}kg ✎</span>${ds}</div>`;
   }).join('');
 }
 
-function savePeso(){
-  const v=parseFloat(document.getElementById('peso-input').value);
-  if(isNaN(v)||v<40||v>200)return;
-  const last=pesoLog[pesoLog.length-1];
-  const d=new Date();
-  const diff=last?Math.round((v-last.val)*10)/10:null;
-  pesoLog.push({date:d.getDate()+' '+months[d.getMonth()].slice(0,3),val:v,diff});
+const etiquetaHoy=()=>{const d=new Date();return d.getDate()+' '+months[d.getMonth()].slice(0,3);};
+function guardarPesoLog(){
+  pesoLog.forEach((p,i)=>{p.diff=i?Math.round((p.val-pesoLog[i-1].val)*10)/10:null;});
   DB.set('peso_log',pesoLog);
-  document.getElementById('peso-input').value='';
-  renderPesoChart();
-  renderPesoLog();
+  renderPesoLog();renderProgreso();renderProfile();updateMacros();
+}
+// Una pesada por día: si ya hay una de hoy, la corrige
+function ponerPeso(v,i){
+  if(i===undefined){i=pesoLog.length-1;if(i<0||pesoLog[i].date!==etiquetaHoy()){pesoLog.push({date:etiquetaHoy()});i=pesoLog.length-1;}}
+  pesoLog[i].val=v;guardarPesoLog();
+}
+const pesoValido=t=>{const v=HF.num(t);return v!==null&&v>=40&&v<=200?Math.round(v*10)/10:null;};
+function savePeso(){
+  const el=document.getElementById('peso-input'),v=pesoValido(el.value),aviso=document.getElementById('peso-aviso');
+  if(v===null){aviso.textContent='Escribe un peso entre 40 y 200 kg, por ejemplo 84,2.';return;}
+  ponerPeso(v);el.value='';aviso.textContent='Guardado: '+String(v).replace('.',',')+' kg.';
+}
+function editarPeso(i,aviso){
+  const caja=document.createElement('input');
+  caja.type='text';caja.inputMode='decimal';caja.id='peso-editar';caja.setAttribute('aria-label','Peso en kg');
+  caja.style.cssText='width:100%;min-height:48px;border:1px solid var(--muted);border-radius:12px;background:var(--bg);color:var(--text);font:700 20px Inter,sans-serif;text-align:center';
+  caja.value=String(i===undefined?getCurrentWeight():pesoLog[i].val).replace('.',',');
+  const botones=[['Guardar',()=>{const v=pesoValido(caja.value);v===null?editarPeso(i,'Escribe un peso entre 40 y 200 kg, por ejemplo 84,2.'):ponerPeso(v,i);},true]];
+  if(i!==undefined&&pesoLog.length>1)botones.push(['Borrar esta pesada',()=>{pesoLog.splice(i,1);guardarPesoLog();}]);
+  botones.push(['Cancelar']);
+  HF.dialogo(i===undefined?'Tu peso de hoy':'Peso del '+pesoLog[i].date,aviso||'En kilos. Puedes usar coma.',botones,caja);
+  caja.focus();caja.select();
 }
 
 // ---- NOTES ----
@@ -4244,8 +4266,8 @@ function renderHealthFit(){
 }
 function cambiarRutinaUI(){
   const id=HF.rutinaEn(TODAY)==='combinada'?'clasica':'combinada';
-  HF.dialogo(id==='combinada'?'¿Usar la rutina de biseries?':'¿Volver a la clásica?','Se aplica desde hoy. Lo que ya has entrenado se queda igual en tu historial.',[
-    ['Cambiar',()=>{HF.cambiarRutina(id,TODAY,f=>getPlanForDate(f,new Date(f+'T12:00:00').getDay()).name);renderHealthFit();updateHero();renderNextTraining();renderMonthCalendar();buildWeekStrip('dash');buildWeekStrip('semana');},true],
+  HF.dialogo(id==='combinada'?'¿Usar la rutina de biseries?':'¿Volver a la clásica?','Se aplica desde el lunes de esta semana. Lo que ya has entrenado se queda igual en tu historial.',[
+    ['Cambiar',()=>{HF.cambiarRutina(id,HF.lunesDe(TODAY),planDeFecha);renderHealthFit();updateHero();renderNextTraining();renderMonthCalendar();buildWeekStrip('dash');buildWeekStrip('semana');},true],
     ['Cancelar']]);
 }
 function marcarCopia(){DB.set('hf_ultima_copia',new Date().toISOString());renderHealthFit();}
