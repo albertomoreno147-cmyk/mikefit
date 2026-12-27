@@ -15,6 +15,7 @@ Diseñada para ser instalable en móvil (PWA).
 | `index.html` | App principal — todo el código está aquí |
 | `workout.html` | Pantalla de entreno activo en tiempo real |
 | `onboarding.html` | Configuración inicial del usuario |
+| `healthfit.js` | Copia de seguridad, modo keto y rutina de biseries (opcionales) |
 | `manifest.json` | Configuración PWA (nombre, iconos, colores) |
 | `CLAUDE.md` | Este archivo |
 
@@ -64,6 +65,8 @@ Bottom Nav (4 tabs)
 - `note_YYYY-MM-DD` — nota diaria
 - `peso_log` — historial de peso
 - `supps` — estado de suplementos por día
+- `hf_rutinas` — rutina activa desde cada fecha (no borrar: el historial se lee por posición)
+- `hf_ultima_copia` — fecha de la última copia de seguridad
 - `mikefit_profile` — perfil del usuario (onboarding)
 
 ## Plan de entreno actual
@@ -74,6 +77,8 @@ Bottom Nav (4 tabs)
 - **Viernes:** Pierna 2 (glúteo, isquios — variación)
 - **Sábado/Domingo:** Descanso
 - **Sábado/Domingo:** Descanso
+
+Rutina de biseries (opcional, en `healthfit.js`): no reordenar sus ejercicios una vez en uso, porque las series se guardan por posición.
 
 ## Git
 - Repositorio: `https://github.com/albertomoreno147-cmyk/mikefit`

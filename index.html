@@ -130,6 +130,11 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
 .day-dot{width:5px;height:5px;border-radius:50%;margin:4px auto 0;}
 .day-check{font-size:9px;margin-top:2px;color:var(--green);}
 
+.hf-campo{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600;margin-bottom:10px;}
+.hf-campo input{width:104px;min-height:44px;border:1px solid var(--muted);border-radius:12px;background:var(--bg);color:var(--text);font:700 16px Inter,sans-serif;text-align:center;}
+.hf-btn{display:block;width:100%;min-height:44px;border-radius:12px;border:1px solid var(--muted);background:transparent;color:var(--text);font:700 14px Inter,sans-serif;cursor:pointer;margin-top:10px;}
+.hf-btn.pri{background:#007F7B;color:#fff;border-color:#007F7B;}
+.hf-txt{font-size:13px;line-height:1.5;color:var(--text);}
 /* MACROS */
 .macro-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
 .macro-box{background:var(--surface);border-radius:12px;padding:12px 6px;text-align:center;box-shadow:var(--shadow);}
@@ -743,6 +748,16 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
           <div class="nutr-goal-lbl">Peso usado (desde Progreso)</div>
           <div class="nutr-goal-val" id="ns-peso">— kg</div>
         </div>
+        <div class="nutr-goal-row">
+          <div class="nutr-goal-lbl" id="hf-keto-lbl">Modo keto</div>
+          <div class="toggle-sw off" id="hf-keto-toggle" role="switch" tabindex="0" aria-checked="false" aria-labelledby="hf-keto-lbl" onclick="toggleKeto()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleKeto()}"><div class="toggle-knob"></div></div>
+        </div>
+        <div id="hf-keto-campos" style="display:none">
+          <label class="hf-campo">Calorías al día <input type="number" inputmode="numeric" id="hf-ketoKcal" onchange="guardarKeto()"></label>
+          <label class="hf-campo">Proteína (g) <input type="number" inputmode="numeric" id="hf-ketoProt" onchange="guardarKeto()"></label>
+          <label class="hf-campo">Máximo de hidratos (g) <input type="number" inputmode="numeric" id="hf-ketoCarb" onchange="guardarKeto()"></label>
+        </div>
+        <div id="hf-normal">
         <label class="field-nutr">
           <div class="field-nutr-lbl">Nivel de actividad</div>
           <select id="ns-actividad" onchange="saveNutriSettings()">
@@ -772,6 +787,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
             <div class="field-nutr-lbl">Grasa: <span id="ns-fat-val">0.7 g/kg</span></div>
             <input type="range" id="ns-fatkg" min="0.5" max="1" step="0.05" value="0.7" oninput="saveNutriSettings()">
           </label>
+        </div>
         </div>
         <div class="nutr-maint-note" id="ns-maint-note"></div>
       </div>
@@ -1035,6 +1051,20 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
         </button>
       </div>
 
+      <!-- HEALTHFIT: rutina y copia de seguridad -->
+      <div class="settings-section-lbl">Rutina de entreno</div>
+      <div class="card">
+        <div class="hf-txt" id="hf-rutina-txt"></div>
+        <button class="hf-btn" id="hf-rutina-btn" onclick="cambiarRutinaUI()"></button>
+      </div>
+      <div class="settings-section-lbl">Copia de seguridad</div>
+      <div class="card">
+        <div class="hf-txt" id="hf-copia-txt"></div>
+        <button class="hf-btn pri" onclick="guardarCopiaUI()">Guardar copia</button>
+        <button class="hf-btn" onclick="document.getElementById('hf-archivo').click()">Restaurar copia</button>
+        <input type="file" id="hf-archivo" accept=".json,application/json,text/plain" style="display:none" onchange="restaurarCopiaUI(this)">
+      </div>
+
       <!-- CUENTA -->
       <div class="settings-section-lbl">Cuenta</div>
       <div class="card" style="padding:0;overflow:hidden;">
@@ -1160,6 +1190,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
   </div>
 </div>
 
+<script src="./healthfit.js"></script>
 <script>
 const DB={get:k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
 const now=new Date();
@@ -1506,6 +1537,8 @@ const allExercises={
   ],
   Descanso:[],
 };
+
+Object.assign(allExercises,HF.ejercicios);
 
 // Ajusta el texto de series×reps·RIR mostrado según el objetivo/nivel del perfil
 // (onboarding), sin tocar numSets ni el ejercicio en sí — solo el rango sugerido.
@@ -2117,14 +2150,15 @@ const workoutOptions=[
   {name:'Piernas',color:'#F97316'},
   {name:'Torso',color:'#EF4444'},
   {name:'Pierna 2',color:'#8B5CF6'},
+  ...Object.values(HF.planCombinado).filter(p=>p.name!=='Descanso'),
   {name:'Descanso',color:'#94A3B8'},
-];
+].map(o=>({short:(Object.values(weekPlan).find(p=>p.name===o.name)||{}).short||o.name,...o}));
 
 // Devuelve el plan del día respetando override manual
 function getPlanForDate(date,dow){
   const override=DB.get('plan_override_'+date);
   if(override){const opt=workoutOptions.find(o=>o.name===override);if(opt)return opt;}
-  return weekPlan[dow];
+  return HF.planBase(date,dow,weekPlan);
 }
 
 function changeWeek(dir){
@@ -2272,7 +2306,7 @@ function renderDayDetail(which){
     exState=exList.map(e=>({done:false,series:Array(e.numSets).fill(null).map(()=>({kg:0,reps:''})),alts:e.alts}));
   }
   const prevDate=new Date(dateObj.getTime()-7*86400000).toISOString().split('T')[0];
-  const prevState=DB.get('ex_'+prevDate);
+  const prevState=getPlanForDate(prevDate,selDow).name===plan.name?DB.get('ex_'+prevDate):null;
   const pickerHtml=`<div id="workout-picker-${which}" style="display:none" class="workout-picker">
     <div class="workout-picker-item" onclick="restoreDefaultWorkout('${selDate}','${which}')">
       <div class="workout-picker-dot" style="background:var(--border)"></div>
@@ -2323,6 +2357,7 @@ function renderDayDetail(which){
         <div class="ex-info-mini">
           <div class="ex-name-mini">${name}</div>
           <div class="ex-sets-mini">${sets}</div>
+          ${ex&&ex.nota&&!s.customName?`<div style="font-size:11px;color:var(--muted);margin-top:2px">${ex.nota}</div>`:''}
           ${prevTxt}
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">${seriesHtml}</div>
           ${altsHtml}
@@ -2432,6 +2467,7 @@ function getNutriSettings(){
 
 function computeNutritionTargets(){
   const s=getNutriSettings();
+  if(s.keto)return HF.objetivosKeto(s);
   const peso=getCurrentWeight();
   const maint=peso*22*parseFloat(s.actividad);
   let kcal=maint;
@@ -2481,8 +2517,14 @@ function renderNutriSettings(){
   const fatInput=document.getElementById('ns-fatkg');if(fatInput)fatInput.value=s.fatKg;
   set('ns-fat-val',s.fatKg.toFixed(2)+' g/kg');
   const t=computeNutritionTargets();
+  const kt=document.getElementById('hf-keto-toggle');
+  if(kt){kt.classList.toggle('on',!!s.keto);kt.classList.toggle('off',!s.keto);kt.setAttribute('aria-checked',!!s.keto);}
+  document.getElementById('hf-keto-campos').style.display=s.keto?'block':'none';
+  document.getElementById('hf-normal').style.display=s.keto?'none':'block';
+  if(s.keto)[['ketoKcal',t.kcal],['ketoProt',t.prot],['ketoCarb',t.carb]].forEach(([k,v])=>{document.getElementById('hf-'+k).value=v;});
   const note=document.getElementById('ns-maint-note');
-  if(note)note.innerHTML=s.goal==='mantener'
+  if(note&&s.keto)note.innerHTML='La grasa completa el resto: <b>'+t.fat+' g</b>. Son valores orientativos.';
+  else if(note)note.innerHTML=s.goal==='mantener'
     ?'Mantenimiento estimado: <b>'+t.maint+'</b> kcal'
     :'Mantenimiento: <b>'+t.maint+'</b> kcal · objetivo <b>'+t.kcal+'</b> kcal';
 }
@@ -2517,7 +2559,9 @@ function updateMacros(){
   setstyle('bp-carb',Math.min(100,Math.round(c/t.carb*100))+'%');
   setstyle('bp-fat',Math.min(100,Math.round(f/t.fat*100))+'%');
   setstyle('bp-kcal',Math.min(100,Math.round(k/t.kcal*100))+'%');
-  set('bn-prot',p+'/'+t.prot+'g');set('bn-carb',c+'/'+t.carb+'g');set('bn-fat',f+'/'+t.fat+'g');set('bn-kcal',k+'/'+t.kcal);
+  set('bn-prot',p+'/'+t.prot+'g');set('bn-carb',c+(t.keto?'/≤':'/')+t.carb+'g');
+  const pasado=t.keto&&c>t.carb;['bp-carb','bn-carb'].forEach(id=>{const e=document.getElementById(id);if(e)e.style[id==='bp-carb'?'background':'color']=pasado?'#EF4444':'var(--orange)';});
+  set('bn-fat',f+'/'+t.fat+'g');set('bn-kcal',k+'/'+t.kcal);
   renderAgua();
   renderMealList();
   renderNutriSettings();
@@ -2526,7 +2570,7 @@ function updateMacros(){
 function ensureDayMeals(date){
   let m=DB.get('meals_'+date);
   if(!m){
-    m=meals.map(x=>({...x,done:false}));
+    m=(getNutriSettings().keto?HF.comidasKeto:meals).map(x=>({...x,done:false}));
   } else if(typeof m[0]==='boolean'){
     m=meals.map((x,i)=>({...x,done:!!m[i]}));
   }
@@ -4108,7 +4152,10 @@ function checkSerie(date,i,j,which){
   if(!wasDone){
     const ex=i<exList.length?exList[i]:null;
     const name=s[i].customName||(ex?ex.name:'Ejercicio');
-    const secs=DB.get('rest_timer_secs')||90;
+    // Entre los dos ejercicios de una biserie, solo la pausa corta de cambio
+    const j2=ex&&ex.biPos===1?exList.findIndex((e,k)=>k!==i&&e.bi===ex.bi):-1;
+    const cambio=j2>=0&&s[j2]&&s[j2].series.some(sr=>sr&&!sr.done);
+    const secs=cambio?HF.DESCANSO_BI.cambio:(DB.get('rest_timer_secs')||90);
     startRestTimer(name,secs);
   }
 }
@@ -4173,7 +4220,61 @@ function changeRestPreset(secs){
   updateTimerUI();
 }
 
+// ---- HEALTHFIT ----
+function toggleKeto(){
+  const s=getNutriSettings();s.keto=!s.keto;DB.set('nutricion_settings',s);
+  // Cambia el menú de hoy solo si sigue siendo la plantilla y no hay nada marcado
+  const dm=DB.get('meals_'+TODAY)||[],firma=l=>l.map(m=>m.name+m.desc).join('|');
+  if(!dm.some(m=>m.done)&&[firma(meals),firma(HF.comidasKeto)].includes(firma(dm)))localStorage.removeItem('meals_'+TODAY);
+  updateMacros();
+}
+function guardarKeto(){
+  const s=getNutriSettings();
+  ['ketoKcal','ketoProt','ketoCarb'].forEach(k=>{s[k]=HF.acotar(k,parseFloat(document.getElementById('hf-'+k).value));});
+  DB.set('nutricion_settings',s);updateMacros();
+}
+function renderHealthFit(){
+  const comb=HF.rutinaEn(TODAY)==='combinada';
+  document.getElementById('hf-rutina-txt').textContent=comb
+    ?'Usas la rutina de biseries: 5 días de unos 45 min. Haces dos ejercicios seguidos y descansas 90 s. Fin de semana libre.'
+    :'Usas la rutina clásica (push, pull y piernas). La de biseries junta dos ejercicios seguidos y son 5 días de unos 45 min.';
+  document.getElementById('hf-rutina-btn').textContent=comb?'Volver a la clásica':'Usar biseries';
+  const u=DB.get('hf_ultima_copia');
+  document.getElementById('hf-copia-txt').textContent=(u?'Última copia: '+new Date(u).toLocaleDateString('es-ES')+'. ':'Todavía no has guardado ninguna copia. ')+'Incluye entrenos, comidas, peso, medidas y fotos.';
+}
+function cambiarRutinaUI(){
+  const id=HF.rutinaEn(TODAY)==='combinada'?'clasica':'combinada';
+  HF.dialogo(id==='combinada'?'¿Usar la rutina de biseries?':'¿Volver a la clásica?','Se aplica desde hoy. Lo que ya has entrenado se queda igual en tu historial.',[
+    ['Cambiar',()=>{HF.cambiarRutina(id,TODAY,f=>getPlanForDate(f,new Date(f+'T12:00:00').getDay()).name);renderHealthFit();updateHero();renderNextTraining();renderMonthCalendar();buildWeekStrip('dash');buildWeekStrip('semana');},true],
+    ['Cancelar']]);
+}
+function marcarCopia(){DB.set('hf_ultima_copia',new Date().toISOString());renderHealthFit();}
+async function guardarCopiaUI(){
+  const texto=HF.crearCopia(),nombre='mikefit-copia-'+TODAY+'.json';
+  const archivo=new File([texto],nombre,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[archivo]})&&/iPhone|iPad|Android/.test(navigator.userAgent)){
+    try{await navigator.share({files:[archivo],title:nombre});marcarCopia();return;}
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  const url=URL.createObjectURL(archivo),a=document.createElement('a');
+  a.href=url;a.download=nombre;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  HF.dialogo('¿Se ha descargado el archivo?','Busca "'+nombre+'" en tus descargas y guárdalo fuera del móvil. Si no aparece, copia el texto y pégalo en una nota.',[
+    ['Sí, lo tengo',marcarCopia,true],
+    ['Copiar texto',()=>navigator.clipboard.writeText(texto).then(()=>{marcarCopia();HF.dialogo('Copia lista','Pégala en una nota y guárdala como archivo de texto.',[['Vale',null,true]]);}).catch(()=>HF.dialogo('No se ha podido copiar','Prueba desde otro navegador.',[['Vale',null,true]]))],
+    ['Cerrar']]);
+}
+async function restaurarCopiaUI(input){
+  const f=input.files[0];input.value='';if(!f)return;
+  try{
+    const c=HF.leerCopia(await f.text()),r=HF.resumen(c.datos);
+    HF.dialogo('¿Restaurar esta copia?','Del '+new Date(c.fecha).toLocaleDateString('es-ES')+': '+r.ent+' entrenos, '+r.comidas+' días de comida y '+r.pesos+' pesos.\n\nSustituye todo lo que hay ahora en este móvil.',[
+      ['Restaurar',()=>{try{HF.restaurar(c);location.reload();}catch(e){HF.dialogo('No se ha restaurado',e.message,[['Vale',null,true]]);}},true],
+      ['Cancelar']]);
+  }catch(e){HF.dialogo('No se puede usar',e.message,[['Vale',null,true]]);}
+}
+
 // ---- INIT ----
+renderHealthFit();
 applyTheme();
 checkAchievements();
 updateHero();

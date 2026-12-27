@@ -339,6 +339,7 @@ svg.ring{position:absolute;top:-2px;left:-2px;width:74px;height:74px;}
   <button class="sum-back-btn" onclick="closeSummary()">← Volver al inicio</button>
 </div>
 
+<script src="./healthfit.js"></script>
 <script>
 // ── DATA LAYER ──────────────────────────────────────────────────────────────
 const DB={
@@ -406,6 +407,8 @@ const allExercises={
   ],
   Descanso:[],
 };
+
+Object.assign(allExercises,HF.ejercicios);
 
 // Ajusta el texto de series×reps·RIR mostrado según el objetivo/nivel del perfil
 // (onboarding), sin tocar numSets ni el ejercicio en sí — solo el rango sugerido.
@@ -566,13 +569,15 @@ const muscleColors={
   'Core':'#00BEB8','Lumbar':'#EF4444','Cardio':'#22C55E',
 };
 
+Object.assign(exMeta,HF.fichas);
+
 function getPlanForDateWO(dateStr,dow){
   const override=DB.get('plan_override_'+dateStr);
   if(override){
-    const found=[{name:'PUSH'},{name:'PULL'},{name:'Piernas'},{name:'Torso'},{name:'Pierna 2'},{name:'Descanso'}].find(o=>o.name===override);
-    if(found){const wp=Object.values(weekPlan).find(p=>p.name===found.name);return wp||weekPlan[dow];}
+    const wp=[...Object.values(weekPlan),...Object.values(HF.planCombinado)].find(p=>p.name===override);
+    if(wp)return wp;
   }
-  return weekPlan[dow];
+  return HF.planBase(dateStr,dow,weekPlan);
 }
 
 function getPlanToday(){
@@ -729,11 +734,12 @@ function renderEx(){
 
   // Info
   document.getElementById('ex-name').textContent=name;
-  document.getElementById('ex-sets-info').textContent=planEx.sets;
+  document.getElementById('ex-sets-info').textContent=planEx.sets+(planEx.nota&&!exState[currentEx].customName?' · '+planEx.nota:'');
 
   // Last week kg + progression suggestion
   const prevDate=new Date(now.getTime()-7*86400000).toISOString().split('T')[0];
-  const prevState=DB.get('ex_'+prevDate);
+  // Solo compara si hace 7 días tocaba el mismo entreno: se guarda por posición
+  const prevState=getPlanForDateWO(prevDate,new Date(prevDate+'T12:00:00').getDay()).name===plan.name?DB.get('ex_'+prevDate):null;
   let lastKgTxt='—';
   const suggBar=document.getElementById('suggestion-bar');
   if(prevState&&prevState[currentEx]){
@@ -742,7 +748,7 @@ function renderEx(){
       lastKgTxt=prevSeries.map(s=>s.kg+'kg').join(' · ');
       const maxPrevKg=Math.max(...prevSeries.map(s=>s.kg));
       const targetKg=Math.round((maxPrevKg+2.5)*2)/2;
-      if(plan.name!=='Zona 2'){
+      if(!['Zona 2','Pierna A','Pierna B'].includes(plan.name)){
         suggBar.style.display='';
         suggBar.innerHTML=`<div><div class="sugg-lbl">Semana pasada</div><div class="sugg-val" style="color:rgba(255,255,255,0.5)">${maxPrevKg} kg</div></div><div style="text-align:right"><div class="sugg-lbl">Objetivo hoy</div><div class="sugg-val" style="color:#00BEB8">≥ ${targetKg} kg 🎯</div></div>`;
       } else { suggBar.style.display='none'; }
@@ -824,15 +830,15 @@ function addSet(){
 
 function toggleSetDone(i){
   const s=exState[currentEx].series[i];
-  if(!s.kg&&!s.done){openSetModal(i);return;}
+  if(!s.kg&&!s.done&&!planExList[currentEx].sinKg){openSetModal(i);return;}
   s.done=!s.done;
-  if(s.done)startRest();
   // mark exercise done if all series complete
   const allDone=exState[currentEx].series.every(s=>s.done);
   exState[currentEx].done=allDone;
   saveToday();
   updateCircleSets();
   renderSets();
+  if(s.done)trasSerie();
 }
 
 // ── SET MODAL ─────────────────────────────────────────────────────────────────
@@ -894,13 +900,26 @@ function saveSet(){
   const allDone=exState[currentEx].series.every(s=>s.done);
   exState[currentEx].done=allDone;
   closeModal('set-modal');
-  startRest();
   updateCircleSets();
   renderSets();
   saveToday();
+  trasSerie();
 }
 
 // ── REST TIMER ────────────────────────────────────────────────────────────────
+// En una biserie salta al otro ejercicio de la pareja: pausa corta al cambiar
+// (A1→A2) y descanso completo al terminar la vuelta (A2→A1).
+function trasSerie(){
+  const ex=planExList[currentEx];
+  if(!ex.bi){startRest();return;}
+  const otro=planExList.findIndex((e,i)=>i!==currentEx&&e.bi===ex.bi);
+  const faltan=i=>exState[i].series.some(s=>!s.done);
+  const cambio=ex.biPos===1&&faltan(otro);
+  if(faltan(otro)){currentEx=otro;renderEx();}
+  restTotal=cambio?HF.DESCANSO_BI.cambio:HF.DESCANSO_BI.ronda;
+  startRest();
+}
+
 function startRest(){
   if(restTimer)clearInterval(restTimer);
   restSeconds=restTotal;
@@ -1004,7 +1023,8 @@ function prevEx(){
 function renderHistory(){
   const el=document.getElementById('history-list');
   const prevDate=new Date(now.getTime()-7*86400000).toISOString().split('T')[0];
-  const prevState=DB.get('ex_'+prevDate);
+  // Solo compara si hace 7 días tocaba el mismo entreno: se guarda por posición
+  const prevState=getPlanForDateWO(prevDate,new Date(prevDate+'T12:00:00').getDay()).name===plan.name?DB.get('ex_'+prevDate):null;
   if(!prevState||!prevState[currentEx]){
     el.innerHTML='<div style="font-size:12px;color:var(--muted)">Sin datos de la semana anterior</div>';return;
   }

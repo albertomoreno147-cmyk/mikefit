@@ -1,8 +1,9 @@
-const CACHE = 'mikefit-v1786780814';
+const CACHE = 'mikefit-v1798360000';
 const APP_SHELL = [
   './index.html',
   './workout.html',
   './onboarding.html',
+  './healthfit.js',
   './manifest.json',
 ];
 
