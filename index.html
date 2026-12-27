@@ -135,6 +135,13 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;color:var(-
 .hf-btn{display:block;width:100%;min-height:44px;border-radius:12px;border:1px solid var(--muted);background:transparent;color:var(--text);font:700 14px Inter,sans-serif;cursor:pointer;margin-top:10px;}
 .hf-btn.pri{background:#007F7B;color:#fff;border-color:#007F7B;}
 .hf-txt{font-size:13px;line-height:1.5;color:var(--text);}
+.hf-nav{display:flex;gap:8px;margin-bottom:10px;}
+.hf-nav button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--muted);background:var(--surface);color:var(--text);font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;}
+.hf-biserie{border:2px solid var(--teal);border-radius:16px;padding:0 12px 4px;margin:12px 0;}
+.hf-biserie-tit{background:#007F7B;color:#fff;font-size:14px;font-weight:800;margin:0 -12px 4px;padding:9px 12px;border-radius:13px 13px 0 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;}
+.hf-biserie-tit span{font-size:12px;font-weight:600;}
+.hf-pos{background:#007F7B;color:#fff;border-radius:7px;padding:1px 6px;font-size:12px;}
+.hf-antiguo{font-size:13px;line-height:1.5;padding:12px 16px;color:var(--text);border-bottom:1px solid var(--border);}
 /* MACROS */
 .macro-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
 .macro-box{background:var(--surface);border-radius:12px;padding:12px 6px;text-align:center;box-shadow:var(--shadow);}
@@ -2116,6 +2123,7 @@ function gotoPage(id, el, title, showTabs){
   tabsEl.style.display=showTabs?'flex':'none';
   if(!showTabs) tabsEl.style.paddingBottom='0';
   else tabsEl.style.paddingBottom='';
+  anotarPantalla();
 }
 
 function switchTab(tab, el){
@@ -2130,6 +2138,7 @@ function switchTab(tab, el){
   if(el)el.classList.add('active');
   if(tab==='dashboard'){renderNextTraining();renderMonthCalendar();updateHero();}
   if(tab==='semana'){buildWeekStrip('semana');}
+  anotarPantalla();
 }
 
 // ---- WEEK STRIPS ----
@@ -2174,6 +2183,7 @@ function changeWeek(dir){
   selectedDowSemana=dow;
   buildWeekStrip('semana');
   updateWeekNavLabel();
+  anotarPantalla();
 }
 
 function updateWeekNavLabel(){
@@ -2231,10 +2241,63 @@ function buildWeekStrip(which){
   renderDayDetail(which);
 }
 
+// Abre un día y coloca la semana que le toca
+function semanaDe(date){
+  return Math.round((new Date(HF.lunesDe(date)+'T12:00:00Z')-new Date(HF.lunesDe(TODAY)+'T12:00:00Z'))/604800000);
+}
+function moverDia(which,date,n){
+  const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);
+  selectDay(which,d.toISOString().slice(0,10),d.getUTCDay());
+}
+function diaABiseries(date,which){
+  HF.dialogo('¿Pasar este día a biseries?','Este día tiene datos de la rutina antigua. Los aparto y dejan de contar en tu historial. No se borran del móvil.',[
+    ['Pasar a biseries',()=>{HF.apartarDia(date);buildWeekStrip(which);renderNextTraining();updateHero();},true],
+    ['Dejarlo como está']]);
+}
+function verProximo(which){
+  for(let n=1;n<8;n++){
+    const d=new Date(TODAY+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);
+    const f=d.toISOString().slice(0,10);
+    if(getPlanForDate(f,d.getUTCDay()).name!=='Descanso'){selectDay('semana',f,d.getUTCDay());return;}
+  }
+}
+
+// ---- VOLVER ----
+// Cada pantalla o día abierto se apunta, para que funcionen "Volver" y el
+// gesto o botón de atrás del móvil.
+let pasos=0,volviendo=false;
+const pantalla=()=>({page:currentPage,tab:currentTab,dia:selectedDateSemana,title:document.getElementById('header-title').textContent});
+const mismaPantalla=(a,b)=>a&&b&&a.page===b.page&&(a.page!=='home'||(a.tab===b.tab&&(a.tab!=='semana'||a.dia===b.dia)));
+function anotarPantalla(){
+  if(volviendo)return;
+  const p=pantalla();
+  if(mismaPantalla(history.state,p))return;
+  pasos++;history.pushState({...p,pasos},'');
+}
+function volver(){
+  if(pasos>0){history.back();return;}
+  switchTab('dashboard',document.querySelectorAll('.top-tab')[0]);
+}
+window.addEventListener('popstate',e=>{
+  const p=e.state;if(!p||!p.page)return;
+  document.getElementById('hf-dlg')?.remove();
+  volviendo=true;pasos=p.pasos||0;
+  try{
+    gotoPage(p.page,document.getElementById('nav-'+p.page),p.title,p.page==='home');
+    if(p.page==='home'){
+      if(p.tab==='semana'){selectedDateSemana=p.dia;selectedDowSemana=new Date(p.dia+'T12:00:00').getDay();weekOffsetSemana=semanaDe(p.dia);updateWeekNavLabel();}
+      switchTab(p.tab,document.querySelectorAll('.top-tab')[p.tab==='semana'?1:0]);
+    }else if(p.page==='progreso')renderProgreso();
+    else if(p.page==='nutricion')updateMacros();
+    else if(p.page==='perfil')renderProfile();
+  }finally{volviendo=false;}
+});
+
 function selectDay(which,date,dow){
   if(which==='dash'){selectedDateDash=date;selectedDowDash=dow;}
-  else{selectedDateSemana=date;selectedDowSemana=dow;}
+  else{selectedDateSemana=date;selectedDowSemana=dow;weekOffsetSemana=semanaDe(date);updateWeekNavLabel();}
   buildWeekStrip(which);
+  if(which==='semana'&&currentTab==='semana')anotarPantalla();
 }
 
 // ---- NEXT TRAINING (Dashboard) ----
@@ -2291,7 +2354,7 @@ function renderNextTraining(){
       btn.onclick=(e)=>{e.stopPropagation();window.location.href='workout.html';};
       div.appendChild(btn);
     }
-    div.onclick=()=>{switchTab('semana',document.querySelectorAll('.top-tab')[1]);selectDay('semana',date,dow);};
+    div.onclick=()=>calDayTap(date,dow);
     el.appendChild(div);
   });
 }
@@ -2324,15 +2387,21 @@ function renderDayDetail(which){
       ${plan.name===opt.name?'<div class="workout-picker-active">✓ Activo</div>':''}
     </div>`).join('')}
   </div>`;
-  let html=`<div class="day-view"><div class="day-view-header">
+  const navHtml=which==='semana'?`<div class="hf-nav">
+    <button onclick="volver()">‹ Volver</button>
+    <button onclick="moverDia('semana','${selDate}',-1)" aria-label="Día anterior">‹ Anterior</button>
+    <button onclick="moverDia('semana','${selDate}',1)" aria-label="Día siguiente">Siguiente ›</button>
+  </div>`:'';
+  const antiguo=HF.rutinaEn(selDate)==='combinada'&&HF.esClasico(plan.name)?`<div class="hf-antiguo">Este día guarda la rutina antigua porque tiene datos apuntados.<button class="hf-btn" onclick="diaABiseries('${selDate}','${which}')">Pasar este día a biseries</button></div>`:'';
+  let html=navHtml+`<div class="day-view"><div class="day-view-header">
     <div class="day-view-title">${isToday?'Hoy — '+dateLabel:dateLabel}</div>
     <div style="display:flex;align-items:center;gap:6px;">
       <div class="day-view-badge" style="background:${plan.color}22;color:${plan.color}">${plan.name}</div>
       <div class="cambiar-btn" onclick="toggleWorkoutPicker('${which}')">Cambiar ▾</div>
     </div>
-  </div>${pickerHtml}`;
+  </div>${pickerHtml}${antiguo}`;
   if(plan.name==='Descanso'){
-    html+=`<div class="day-section"><div class="rest-msg">😴 Día de descanso — recupera y come tus proteínas</div></div>`;
+    html+=`<div class="day-section"><div class="rest-msg">😴 Día de descanso — recupera y come tus proteínas</div>${which==='semana'&&isToday?'<button class="hf-btn pri" onclick="verProximo()">Ver el próximo entreno</button>':''}</div>`;
   } else {
     html+=`<div class="day-section"><div class="day-section-title">Ejercicios</div>`;
     exState.forEach((s,i)=>{
@@ -2358,10 +2427,11 @@ function renderDayDetail(which){
         </div>`;
       }).join('');
       const altsHtml=alts&&alts.length?`<div class="alts-section"><div class="alts-title">Alternativas</div><div class="alts-list">${alts.map(a=>`<div class="alt-btn" onclick="swapEx('${selDate}',${i},'${a}','${which}')">↔ ${a}</div>`).join('')}</div></div>`:'';
+      if(ex&&ex.biPos===1)html+=`<div class="hf-biserie"><div class="hf-biserie-tit">BISERIE ${ex.bi}<span>Haz los dos seguidos y descansa 90 s</span></div>`;
       html+=`<div class="ex-row-mini">
         <div class="ex-check-mini ${s.done?'done':''}" onclick="toggleExDay('${selDate}',${i},'${which}')">${s.done?'✓':''}</div>
         <div class="ex-info-mini">
-          <div class="ex-name-mini">${name}</div>
+          <div class="ex-name-mini">${ex&&ex.bi?`<b class="hf-pos">${ex.bi}${ex.biPos}</b> `:''}${name}</div>
           <div class="ex-sets-mini">${sets}</div>
           ${ex&&ex.nota&&!s.customName?`<div style="font-size:11px;color:var(--muted);margin-top:2px">${ex.nota}</div>`:''}
           ${prevTxt}
@@ -2369,6 +2439,7 @@ function renderDayDetail(which){
           ${altsHtml}
         </div>
       </div>`;
+      if(ex&&ex.biPos===2)html+='</div>';
     });
     html+=`<div onclick="addExtraEx('${selDate}','${which}')" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1.5px dashed var(--border);border-radius:12px;cursor:pointer;color:var(--muted);font-size:13px;margin-top:8px">+ Añadir ejercicio</div>`;
     const sessionDone=exState.filter(e=>!e.isExtra).every(e=>e.done);
@@ -3242,8 +3313,8 @@ function changeMonth(dir){
 }
 
 function calDayTap(dateStr,dow){
+  selectedDateSemana=dateStr;selectedDowSemana=dow;weekOffsetSemana=semanaDe(dateStr);updateWeekNavLabel();
   switchTab('semana',document.querySelectorAll('.top-tab')[1]);
-  selectDay('semana',dateStr,dow);
 }
 
 // ---- MENÚ Y TEMA ----
@@ -4296,6 +4367,7 @@ async function restaurarCopiaUI(input){
 }
 
 // ---- INIT ----
+history.replaceState({...pantalla(),pasos:0},'');
 renderHealthFit();
 applyTheme();
 checkAchievements();

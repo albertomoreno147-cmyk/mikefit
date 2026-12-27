@@ -80,7 +80,7 @@ const HF=(()=>{
   const tieneDatos=e=>Array.isArray(e)&&e.some(x=>x&&(x.done||x.isExtra||x.customName||(x.series||[]).some(s=>s&&(s.done||s.kg>0||s.reps))));
   // planDe(fecha) = nombre del plan que tenía esa fecha antes del cambio
   function cambiarRutina(id,hoy,planDe){
-    if(rutinaEn(hoy)===id)return;
+    if(rutinaEn(hoy)===id&&!historial().some(h=>h.desde>hoy))return;
     Object.keys(localStorage).filter(k=>/^ex_\d{4}-\d\d-\d\d$/.test(k)&&k.slice(3)>=hoy).forEach(k=>{
       const f=k.slice(3);
       if(tieneDatos(leer(k)))guardar('plan_override_'+f,planDe(f));
@@ -94,11 +94,26 @@ const HF=(()=>{
     const d=new Date(fecha+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
     return d.toISOString().slice(0,10);
   }
+  const esClasico=n=>n!=='Descanso'&&!Object.values(planCombinado).some(p=>p.name===n);
+  // Aparta lo escrito en un día (no lo borra) y lo deja libre para la rutina nueva
+  function apartarDia(f){
+    const v=localStorage.getItem('ex_'+f);
+    if(v&&tieneDatos(leer('ex_'+f)))localStorage.setItem('hf_apartado_'+f,v);
+    localStorage.removeItem('ex_'+f);localStorage.removeItem('plan_override_'+f);
+  }
   // Activa las biseries una sola vez. Si luego vuelves a la clásica, se respeta.
+  // Un día futuro no se ha entrenado: si tiene pesos escritos, eran de prueba.
   function activarBiseries(hoy,planDe){
-    if(leer('hf_biseries_auto'))return;
-    guardar('hf_biseries_auto',true);
-    if(!historial().length||rutinaEn(hoy)==='combinada')cambiarRutina('combinada',lunesDe(hoy),planDe);
+    if(leer('hf_biseries_v2'))return;
+    guardar('hf_biseries_v2',true);
+    const fechas=new Set();
+    for(let i=0;i<localStorage.length;i++){const m=/^(?:ex|plan_override)_(\d{4}-\d\d-\d\d)$/.exec(localStorage.key(i));if(m)fechas.add(m[1]);}
+    fechas.forEach(f=>{
+      if(f<hoy||!esClasico(planDe(f)))return;
+      const hecho=(leer('ex_'+f)||[]).some(e=>e&&(e.done||(e.series||[]).some(s=>s&&s.done)));
+      if(f>hoy||!hecho)apartarDia(f);
+    });
+    cambiarRutina('combinada',lunesDe(hoy),planDe);
   }
 
   // Acepta coma o punto decimal. Devuelve null si no es un número válido.
@@ -169,5 +184,5 @@ const HF=(()=>{
     f.append(c);document.body.append(f);c.querySelector('button').focus();
   }
 
-  return {DESCANSO_BI,planCombinado,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
+  return {DESCANSO_BI,planCombinado,ejercicios,fichas,rutinaEn,planBase,cambiarRutina,lunesDe,activarBiseries,apartarDia,esClasico,num,objetivosKeto,acotar,comidasKeto,crearCopia,leerCopia,resumen,restaurar,dialogo};
 })();
